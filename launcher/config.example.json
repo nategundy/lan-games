@@ -1,0 +1,11 @@
+{
+  "lan_root": "C:\\LANgames",
+  "profiles_dir": "C:\\LANgames\\Profiles",
+  "default_template": "C:\\LANgames\\Templates\\DefaultUser.ini",
+  "ut_exe": "C:\\LANgames\\UT99\\System\\UnrealTournament.exe",
+  "ut_userini": "C:\\LANgames\\UT99\\System\\User.ini",
+  "ut_demos_dir": "C:\\LANgames\\UT99\\System",
+  "aoe2_exe": "C:\\LANgames\\AoE2\\age2_x1.exe",
+  "demos_dir": "C:\\LANgames\\Demos",
+  "fullscreen": false
+}

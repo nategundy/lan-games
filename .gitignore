@@ -1,0 +1,29 @@
+# Machine-specific config
+config.json
+launcher/config.json
+
+# Runtime data — never commit
+Profiles/
+Demos/
+*.dem
+
+# Games and large binaries — never commit
+UT99/
+AoE2/
+*.iso
+*.vhd
+*.vhdx
+*.qcow2
+*.vmdk
+
+# Python build artifacts
+__pycache__/
+*.pyc
+build/
+dist/
+*.spec
+
+# Logs / OS cruft
+*.log
+.DS_Store
+Thumbs.db

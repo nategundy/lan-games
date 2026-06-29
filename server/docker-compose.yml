@@ -1,0 +1,85 @@
+# lan-games server stack
+# Deploy on the home TrueNAS Linux VM (or any Docker host).
+# Contains: UT99 dedicated server, Mumble voice, and the self-hosted
+# ZeroTier controller (ZTNET). Games and runtime data are bind-mounted
+# from host paths set at deploy time -- never committed to the repo.
+#
+# Copy .env.example -> .env and fill in values before `docker compose up -d`.
+
+name: lan-games
+
+services:
+  # ---------------------------------------------------------------
+  # UT99 dedicated server (OldUnreal 469e, Linux)
+  # ---------------------------------------------------------------
+  ut99:
+    build: ./ut99                 # see ut99/Dockerfile (TODO: 469e install)
+    container_name: ut99
+    restart: unless-stopped
+    network_mode: host            # reachable on the ZeroTier interface; UT uses UDP 7777-7788
+    volumes:
+      - ${GAMES_DIR:-./games}/UT99:/ut99          # UT99 install (mounted, not committed)
+      - ./ut99/config:/ut99/System/config         # server .ini overrides
+      - ${DATA_DIR:-./data}/Stats:/ut99/System/stats   # match logs -> synced Stats folder
+    # TODO: confirm the 469e Linux dedicated-server launch command in ut99/Dockerfile
+
+  # ---------------------------------------------------------------
+  # Mumble voice server
+  # ---------------------------------------------------------------
+  mumble:
+    image: mumblevoip/mumble-server:latest        # TODO: verify current tag
+    container_name: mumble
+    restart: unless-stopped
+    network_mode: host            # TCP/UDP 64738
+    volumes:
+      - ./mumble/mumble-server.ini:/etc/mumble/mumble-server.ini:ro
+      - ${DATA_DIR:-./data}/mumble:/data
+    # Channels (Lobby + Red/Blue/Green/Gold) are created once; see mumble/CHANNELS.md.
+    # The bridge connects over Ice to move players between channels.
+
+  # ---------------------------------------------------------------
+  # Self-hosted ZeroTier controller (ZTNET) -- no device cap.
+  # Mirrors ZTNET's official compose (postgres + zerotier + ztnet).
+  # Verify against https://github.com/sinamics/ztnet for the latest.
+  # ---------------------------------------------------------------
+  ztnet-postgres:
+    image: postgres:15.2-alpine
+    container_name: ztnet-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${ZTNET_DB_PASSWORD:-changeme}
+      POSTGRES_DB: ztnet
+    volumes:
+      - ${DATA_DIR:-./data}/ztnet-postgres:/var/lib/postgresql/data
+
+  ztnet-zerotier:
+    image: zyclonite/zerotier:1.14.2              # TODO: verify current tag
+    container_name: ztnet-zerotier
+    restart: unless-stopped
+    hostname: zerotier
+    cap_add: [NET_ADMIN, SYS_ADMIN]
+    devices: ["/dev/net/tun"]
+    volumes:
+      - ${DATA_DIR:-./data}/zerotier:/var/lib/zerotier-one
+
+  ztnet:
+    image: sinamics/ztnet:latest                 # TODO: pin a version
+    container_name: ztnet
+    restart: unless-stopped
+    depends_on: [ztnet-postgres, ztnet-zerotier]
+    ports:
+      - "3000:3000"
+    environment:
+      POSTGRES_HOST: ztnet-postgres
+      POSTGRES_PORT: 5432
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${ZTNET_DB_PASSWORD:-changeme}
+      POSTGRES_DB: ztnet
+      NEXTAUTH_URL: ${ZTNET_URL:-http://localhost:3000}   # set to the VM's IP, e.g. http://192.168.1.50:3000
+      NEXTAUTH_SECRET: ${ZTNET_SECRET:-please-change-me}
+    volumes:
+      - ${DATA_DIR:-./data}/zerotier:/var/lib/zerotier-one
+
+# Profiles / Demos are served to the launcher over the TrueNAS native SMB share
+# (see SETUP.md), not by a container here. Stats are bind-mounted into ut99 above.
