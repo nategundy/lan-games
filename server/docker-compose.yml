@@ -4,43 +4,66 @@
 # ZeroTier controller (ZTNET). Games and runtime data are bind-mounted
 # from host paths set at deploy time -- never committed to the repo.
 #
+# >>> IMPORTANT: the UT99 service is a CANDIDATE engine, NOT a drop-in copy of
+#     your tuned server. Your config/mutators/maps/mapvote are the source of
+#     truth and must be validated against this. See ut99/MIGRATION.md. <<<
+#
 # Copy .env.example -> .env and fill in values before `docker compose up -d`.
 
 name: lan-games
 
 services:
   # ---------------------------------------------------------------
-  # UT99 dedicated server (OldUnreal 469e, Linux)
+  # UT99 dedicated server -- CANDIDATE ENGINE (validate before trusting)
   # ---------------------------------------------------------------
   ut99:
-    build: ./ut99                 # see ut99/Dockerfile (TODO: 469e install)
+    # A maintained image that packages the OldUnreal 469e Linux *engine*.
+    # It is NOT your server -- it's just the engine. YOUR content + config get
+    # layered on top (below), and YOUR launch command drives it. Treat as
+    # unproven until a side-by-side check vs your real server passes.
+    # See ut99/MIGRATION.md. Pin to a digest once validated.
+    image: lacledeslan/gamesvr-ut99:latest
     container_name: ut99
     restart: unless-stopped
     network_mode: host            # reachable on the ZeroTier interface; UT uses UDP 7777-7788
     volumes:
-      - ${GAMES_DIR:-./games}/UT99:/ut99          # UT99 install (mounted, not committed)
-      - ./ut99/config:/ut99/System/config         # server .ini overrides
-      - ${DATA_DIR:-./data}/Stats:/ut99/System/stats   # match logs -> synced Stats folder
-    # TODO: confirm the 469e Linux dedicated-server launch command in ut99/Dockerfile
+      # Your custom maps:
+      - ${UT_MAPS_DIR:-./games/UT99/Maps}:/app/Maps
+      # Match logs -> synced Stats folder:
+      - ${DATA_DIR:-./data}/Stats:/app/System/stats
+      # TODO(validate): your mutator/.u/.int packages and your tuned
+      # UnrealTournament.ini need careful placement over the engine -- do NOT
+      # blanket-mount your whole System over /app/System (it would clobber the
+      # engine binaries). Exact mounts get pinned in MIGRATION.md once your real
+      # server files are in hand.
+    # Launch command -- TEMPLATE. Set YOUR map, gametype, and mapvote package:
+    command: >
+      /app/ucc server CTF-Coret.unr?game=Botpack.CTFGame?mutator=YOURMAPVOTE.YourClass
+      ini=UnrealTournament.ini log=server.log -nohomedir -lanplay
+    # Alternative: build YOUR server directly (see ut99/Dockerfile) instead of
+    # layering onto a stock engine -- often cleaner for a heavily-tuned setup.
 
   # ---------------------------------------------------------------
-  # Mumble voice server
+  # Mumble voice server (official image)
   # ---------------------------------------------------------------
   mumble:
-    image: mumblevoip/mumble-server:latest        # TODO: verify current tag
+    image: mumblevoip/mumble-server:latest        # official; pin e.g. v1.5.x once chosen
     container_name: mumble
     restart: unless-stopped
-    network_mode: host            # TCP/UDP 64738
+    network_mode: host            # 64738 TCP/UDP; Ice on 127.0.0.1:6502 for the bridge
+    environment:
+      # Use our config file (which enables Ice) instead of env-var config.
+      # TODO: confirm the exact var name at github.com/mumble-voip/mumble-docker
+      MUMBLE_CUSTOM_CONFIG_FILE: /etc/mumble/mumble-server.ini
     volumes:
       - ./mumble/mumble-server.ini:/etc/mumble/mumble-server.ini:ro
       - ${DATA_DIR:-./data}/mumble:/data
-    # Channels (Lobby + Red/Blue/Green/Gold) are created once; see mumble/CHANNELS.md.
-    # The bridge connects over Ice to move players between channels.
+    # Channels (Lobby + Red/Blue/Green/Gold): see mumble/CHANNELS.md.
+    # The bridge connects over Ice (6502) using icesecretwrite from the ini.
 
   # ---------------------------------------------------------------
   # Self-hosted ZeroTier controller (ZTNET) -- no device cap.
-  # Mirrors ZTNET's official compose (postgres + zerotier + ztnet).
-  # Verify against https://github.com/sinamics/ztnet for the latest.
+  # Mirrors ZTNET's official compose. Verify tags vs github.com/sinamics/ztnet.
   # ---------------------------------------------------------------
   ztnet-postgres:
     image: postgres:15.2-alpine
@@ -76,7 +99,7 @@ services:
       POSTGRES_USER: postgres
       POSTGRES_PASSWORD: ${ZTNET_DB_PASSWORD:-changeme}
       POSTGRES_DB: ztnet
-      NEXTAUTH_URL: ${ZTNET_URL:-http://localhost:3000}   # set to the VM's IP, e.g. http://192.168.1.50:3000
+      NEXTAUTH_URL: ${ZTNET_URL:-http://localhost:3000}   # set to the VM's IP:3000
       NEXTAUTH_SECRET: ${ZTNET_SECRET:-please-change-me}
     volumes:
       - ${DATA_DIR:-./data}/zerotier:/var/lib/zerotier-one
