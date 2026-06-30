@@ -1,0 +1,36 @@
+; UT99 server config -- starter template.
+; Copy the relevant lines into your real UnrealTournament.ini on the server.
+; NOTE: your existing server's .ini is the source of truth -- see MIGRATION.md.
+; These are just the keys you'll most likely touch; confirm against 469e.
+
+[Engine.GameReplicationInfo]
+ServerName=lan-games
+ShortName=lan-games
+
+[Engine.GameInfo]
+; Default match the server boots into (the launch command overrides per-map).
+
+[Botpack.TeamGamePlus]
+MaxTeams=4
+FriendlyFireScale=0.000000
+
+; --- Mutators / packages -------------------------------------------------
+; Load your mapvote + custom packages so clients pull them.
+[Engine.GameEngine]
+; ServerActors=YOURMAPVOTE.YourActor       ; e.g. MapVoteLAv2.BDBMapVote family
+; ServerPackages=YOURMAPVOTE
+; ServerPackages=<your custom map/mutator packages>
+
+; --- Web admin (optional; add -adminconsole -http to the launch command) -
+[UTServerAdmin.UTServerAdmin]
+; AdminUsername=changeme
+; AdminPassword=changeme
+[UWeb.WebServer]
+; Applications[0]=UTServerAdmin.UTServerAdmin
+; ApplicationPaths[0]=/ServerAdmin
+; bEnabled=True
+; ListenPort=5080
+
+; --- Stats / logging -----------------------------------------------------
+; Enable 469e match logging into System/stats (mounted to the synced Stats/
+; folder). Per-match timestamped files sync cleanly; see SETUP.md.

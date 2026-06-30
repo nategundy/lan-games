@@ -8,8 +8,9 @@ Demos/
 *.dem
 
 # Games and large binaries — never commit
-UT99/
-AoE2/
+# (root-anchored so they only match a top-level game folder, NOT server/ut99/)
+/UT99/
+/AoE2/
 *.iso
 *.vhd
 *.vhdx
