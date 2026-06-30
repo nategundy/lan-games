@@ -1,0 +1,5 @@
+# The bridge needs ZeroC Ice to talk to the Mumble server.
+# Heads-up: zeroc-ice may build from source if no wheel exists for your platform
+# (that's why the Dockerfile installs build-essential). You also need a Murmur.ice
+# slice file matching your Mumble server version (mounted into the container).
+zeroc-ice>=3.7
